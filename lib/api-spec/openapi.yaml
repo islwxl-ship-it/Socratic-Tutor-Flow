@@ -1,15 +1,25 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: UNTesco AI Tutor API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: conversations
+    description: Chat conversation management
+  - name: profile
+    description: User profile and settings
+  - name: topics
+    description: Knowledge heatmap topics
+  - name: metaphors
+    description: Contextual metaphors/analogies
+  - name: dashboard
+    description: Dashboard and analytics
+
 paths:
   /healthz:
     get:
@@ -24,6 +34,213 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /conversations:
+    get:
+      operationId: listConversations
+      tags: [conversations]
+      summary: List all conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+    post:
+      operationId: createConversation
+      tags: [conversations]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+
+  /conversations/{id}:
+    get:
+      operationId: getConversation
+      tags: [conversations]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationWithMessages"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteConversation
+      tags: [conversations]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+
+  /conversations/{id}/messages:
+    post:
+      operationId: sendMessage
+      tags: [conversations]
+      summary: Send a message (triggers AI response, returns SSE stream)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "200":
+          description: SSE stream of AI response
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    put:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserProfileInput"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /topics:
+    get:
+      operationId: listTopics
+      tags: [topics]
+      summary: List all topics with knowledge scores
+      responses:
+        "200":
+          description: List of topics with scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Topic"
+
+  /topics/{id}/record-error:
+    post:
+      operationId: recordTopicError
+      tags: [topics]
+      summary: Record an error for a topic (used to track weak areas)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated topic
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Topic"
+
+  /metaphors:
+    get:
+      operationId: listMetaphors
+      tags: [metaphors]
+      summary: List available metaphor categories
+      responses:
+        "200":
+          description: List of metaphors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Metaphor"
+
+  /metaphors/generate:
+    post:
+      operationId: generateMetaphor
+      tags: [metaphors]
+      summary: Generate a contextual analogy for a topic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MetaphorRequest"
+      responses:
+        "200":
+          description: Generated metaphor/analogy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaphorResult"
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get dashboard stats (streaks, sessions, topic breakdown)
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +251,259 @@ components:
       required:
         - status
 
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        subject:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        messageCount:
+          type: integer
+      required:
+        - id
+        - title
+        - subject
+        - createdAt
+        - updatedAt
+        - messageCount
+
+    ConversationInput:
+      type: object
+      properties:
+        title:
+          type: string
+        subject:
+          type: string
+      required:
+        - title
+        - subject
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - conversationId
+        - role
+        - content
+        - createdAt
+
+    MessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+      required:
+        - content
+
+    ConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        subject:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+      required:
+        - id
+        - title
+        - subject
+        - createdAt
+        - updatedAt
+        - messages
+
+    DeleteResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subject:
+          type: string
+          enum: [ENT, SAT]
+        difficultyLevel:
+          type: integer
+          description: "1=easy 2=balanced 3=hard"
+        streakDays:
+          type: integer
+        lastActiveDate:
+          type: ["string", "null"]
+        totalSessions:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - subject
+        - difficultyLevel
+        - streakDays
+        - totalSessions
+        - createdAt
+        - lastActiveDate
+
+    UserProfileInput:
+      type: object
+      properties:
+        name:
+          type: string
+        subject:
+          type: string
+          enum: [ENT, SAT]
+        difficultyLevel:
+          type: integer
+
+    Topic:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subject:
+          type: string
+        correctCount:
+          type: integer
+        errorCount:
+          type: integer
+        score:
+          type: number
+          description: "0.0–1.0 knowledge score"
+        lastPracticed:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - subject
+        - correctCount
+        - errorCount
+        - score
+        - lastPracticed
+
+    Metaphor:
+      type: object
+      properties:
+        id:
+          type: integer
+        topicName:
+          type: string
+        context:
+          type: string
+        metaphorText:
+          type: string
+        source:
+          type: string
+      required:
+        - id
+        - topicName
+        - context
+        - metaphorText
+        - source
+
+    MetaphorRequest:
+      type: object
+      properties:
+        topic:
+          type: string
+        context:
+          type: ["string", "null"]
+      required:
+        - topic
+
+    MetaphorResult:
+      type: object
+      properties:
+        metaphor:
+          type: string
+        topic:
+          type: string
+        context:
+          type: ["string", "null"]
+      required:
+        - metaphor
+        - topic
+        - context
+
+    DashboardStats:
+      type: object
+      properties:
+        streakDays:
+          type: integer
+        totalSessions:
+          type: integer
+        todaySessionCount:
+          type: integer
+        topTopics:
+          type: array
+          items:
+            $ref: "#/components/schemas/Topic"
+        weakTopics:
+          type: array
+          items:
+            $ref: "#/components/schemas/Topic"
+        subjectBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubjectStat"
+        recentConversations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Conversation"
+      required:
+        - streakDays
+        - totalSessions
+        - todaySessionCount
+        - topTopics
+        - weakTopics
+        - subjectBreakdown
+        - recentConversations
+
+    SubjectStat:
+      type: object
+      properties:
+        subject:
+          type: string
+        topicCount:
+          type: integer
+        avgScore:
+          type: number
+      required:
+        - subject
+        - topicCount
+        - avgScore
